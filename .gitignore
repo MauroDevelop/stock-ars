@@ -1,0 +1,14 @@
+# Dependencias
+node_modules/
+
+# Entorno y credenciales
+.env
+.claude/
+
+# Datos locales e inicializaciones autogeneradas
+compra.json
+productos_iniciales.sql
+
+# Logs y archivos del sistema
+*.log
+.DS_Store

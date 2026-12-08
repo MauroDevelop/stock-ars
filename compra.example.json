@@ -1,0 +1,20 @@
+{
+  "articulos": [
+    {
+      "nombre_producto": "Ejemplo de Producto Uno",
+      "variante": "Rojo / Talle único",
+      "cantidad": 1,
+      "piezas_por_paquete": 10,
+      "precio_original_ars": 5000,
+      "monto_con_descuento_ars": 4200
+    },
+    {
+      "nombre_producto": "Ejemplo de Producto Dos",
+      "variante": "Azul / Talle M",
+      "cantidad": 2,
+      "piezas_por_paquete": null,
+      "precio_original_ars": 12000,
+      "monto_con_descuento_ars": 9800
+    }
+  ]
+}

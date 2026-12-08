@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock ARS · Gestión de Reventa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- HEADER LIMPIO -->
+  <header class="app-header">
+    <div class="header-brand">
+      <span class="brand-mark">S.</span>
+      <span class="brand-name">Stock ARS</span>
+    </div>
+    <nav class="header-nav" aria-label="Navegación principal">
+      <button class="nav-tab active" data-view="productos">Productos</button>
+      <button class="nav-tab" data-view="ventas">Ventas</button>
+      <button class="nav-tab" data-view="analisis">
+        Análisis
+        <span id="header-alert-dot" class="alert-dot hidden" title="Productos con stock bajo"></span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <main class="main-container">
+
+    <!-- VISTA: PRODUCTOS -->
+    <section id="view-productos" class="view-section active">
+      <div class="section-heading-row">
+        <div class="section-title-group">
+          <h1 class="display-title">Productos</h1>
+          <div class="productos-toolbar">
+            <div class="search-box">
+              <span class="search-icon">⌕</span>
+              <input type="text" id="search-productos" placeholder="Buscar por nombre o variante..." autocomplete="off">
+            </div>
+
+            <div class="filters-wrapper">
+              <button id="toggle-filtros" class="btn-filtros" aria-expanded="false">
+                Filtros & redondeo <span class="chevron">⌄</span>
+              </button>
+              <div id="panel-filtros" class="collapsible-panel hidden">
+                <div class="filter-group">
+                  <label class="filter-label">Categoría</label>
+                  <select id="filter-categoria" class="input-minimal">
+                    <option value="">Todas las categorías</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label class="filter-label">Estado de stock</label>
+                  <select id="filter-stock" class="input-minimal">
+                    <option value="">Todos los stocks</option>
+                    <option value="disponible">Stock disponible</option>
+                    <option value="bajo">Bajo stock</option>
+                    <option value="agotado">Sin stock</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label class="filter-label">Redondeo global de precios (ARS)</label>
+                  <div class="rounding-pills" id="rounding-pills">
+                    <button class="pill-btn active" data-round="0">Sin redondeo</button>
+                    <button class="pill-btn" data-round="100">$100</button>
+                    <button class="pill-btn" data-round="500">$500</button>
+                    <button class="pill-btn" data-round="1000">$1.000</button>
+                  </div>
+                </div>
+                <div class="panel-footer">
+                  <button id="btn-listo-filtros" class="btn-primary btn-small w-full">Listo</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-actions">
+          <button id="btn-nuevo-producto" class="btn-primary">+ Nuevo producto</button>
+        </div>
+      </div>
+
+      <!-- GALERÍA DE 4 COLUMNAS -->
+      <div id="grid-productos" class="productos-grid">
+        <!-- Tarjetas renderizadas por JS -->
+      </div>
+    </section>
+
+    <!-- VISTA: VENTAS -->
+    <section id="view-ventas" class="view-section">
+      <div class="section-heading-row">
+        <div class="section-title-group">
+          <h1 class="display-title">Ventas</h1>
+        </div>
+      </div>
+
+      <div class="ventas-layout">
+        <!-- Formulario Rápido de Venta -->
+        <div class="venta-form-card">
+          <h2 class="card-subtitle">Registrar venta</h2>
+          <form id="form-venta" class="venta-form">
+            <div class="form-group span-2">
+              <label for="venta-producto">Producto *</label>
+              <select id="venta-producto" required>
+                <option value="">Seleccioná un producto...</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="venta-cantidad">Cantidad *</label>
+              <input type="number" id="venta-cantidad" min="1" value="1" required>
+            </div>
+
+            <div class="form-group">
+              <label for="venta-fecha">Fecha *</label>
+              <input type="date" id="venta-fecha" required>
+            </div>
+
+            <div class="form-group span-2">
+              <label for="venta-precio">Precio unitario ($ ARS) *</label>
+              <input type="number" id="venta-precio" min="1" step="1" required>
+            </div>
+
+            <div class="form-group span-2">
+              <label>Método de pago *</label>
+              <div class="payment-pills" id="venta-pagos">
+                <button type="button" class="pill-btn active" data-method="Efectivo">Efectivo</button>
+                <button type="button" class="pill-btn" data-method="Transferencia">Transferencia</button>
+                <button type="button" class="pill-btn" data-method="Tarjeta">Tarjeta</button>
+              </div>
+            </div>
+
+            <div class="span-2">
+              <button type="submit" class="btn-primary w-full">Confirmar venta</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Historial de Ventas -->
+        <div class="ventas-history-card">
+          <h2 class="card-subtitle">Historial de ventas</h2>
+          <div id="ventas-list" class="ventas-list">
+            <!-- Lista dinámica de ventas -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA: ANÁLISIS -->
+    <section id="view-analisis" class="view-section">
+      <div class="section-heading-row">
+        <div class="section-title-group">
+          <h1 class="display-title">Análisis</h1>
+        </div>
+      </div>
+
+      <!-- 4 KPIs PRINCIPALES -->
+      <div class="kpis-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Recaudación bruta</span>
+          <strong id="kpi-recaudacion" class="kpi-value mono-number">$ 0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Ganancia neta real</span>
+          <strong id="kpi-ganancia" class="kpi-value mono-number profit-text">$ 0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Unidades vendidas</span>
+          <strong id="kpi-unidades" class="kpi-value mono-number">0 u</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Alertas de stock</span>
+          <strong id="kpi-alertas" class="kpi-value mono-number warning-text">0</strong>
+        </div>
+      </div>
+
+      <div class="analisis-grid">
+        <!-- Desglose por Método de Pago -->
+        <div class="analisis-box">
+          <h2 class="card-subtitle">Por método de pago</h2>
+          <div id="metodos-pago-bars" class="progress-bars-list">
+            <!-- Barras dinámicas -->
+          </div>
+        </div>
+
+        <!-- Top Productos -->
+        <div class="analisis-box">
+          <h2 class="card-subtitle">Top productos vendidos</h2>
+          <div id="top-productos-bars" class="progress-bars-list">
+            <!-- Barras dinámicas -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Alertas de Stock -->
+      <div class="analisis-box stock-alerts-box">
+        <h2 class="card-subtitle">Alertas de stock bajo / agotado</h2>
+        <div id="alertas-stock-list" class="alertas-list">
+          <!-- Alertas dinámicas -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- DRAWER LATERAL DE DETALLE DE PRODUCTO -->
+  <aside id="drawer-producto" class="detail-drawer" aria-hidden="true">
+    <div class="drawer-backdrop" data-close-drawer></div>
+    <div class="drawer-content">
+      <button class="drawer-close-btn" data-close-drawer aria-label="Cerrar detalle">×</button>
+      <div id="drawer-body" class="drawer-body">
+        <!-- Contenido dinámico inyectado por JS -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- DIÁLOGO MODAL CREAR / EDITAR PRODUCTO -->
+  <dialog id="modal-producto" class="producto-modal">
+    <form id="form-producto" method="dialog">
+      <div class="modal-header">
+        <h2 id="modal-producto-titulo">Nuevo producto</h2>
+        <button type="button" id="btn-cerrar-modal" class="btn-icon-close" aria-label="Cerrar">×</button>
+      </div>
+
+      <input type="hidden" id="prod-id" name="id">
+
+      <div class="modal-grid">
+        <div class="form-group span-2">
+          <label for="prod-nombre">Nombre del producto *</label>
+          <input type="text" id="prod-nombre" name="nombre" required placeholder="Ej. Set de Anillos de Acero Inoxidable">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-variante">Variante / Talle *</label>
+          <input type="text" id="prod-variante" name="variante" required placeholder="Ej. Negro / Talle único">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-categoria">Categoría (opcional)</label>
+          <input type="text" id="prod-categoria" name="categoria" placeholder="Ej. Accesorios, Tachas...">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-piezas">Piezas por paquete</label>
+          <input type="number" id="prod-piezas" name="piezas_por_paquete" min="1" value="1">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-stock">Stock actual (unidades)</label>
+          <input type="number" id="prod-stock" name="stock_actual" min="0" value="0">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-stock-min">Stock mínimo alerta</label>
+          <input type="number" id="prod-stock-min" name="stock_minimo" min="0" value="2">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-costo-compra">Costo compra/u ($ ARS)</label>
+          <input type="number" id="prod-costo-compra" name="costo_compra" min="0" step="0.01" value="0">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-costo-extra">Costo extra/u ($ ARS)</label>
+          <input type="number" id="prod-costo-extra" name="costo_extra" min="0" step="0.01" value="0">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-porcentaje">% Recargo</label>
+          <input type="number" id="prod-porcentaje" name="porcentaje_recargo" min="0" max="1000" step="0.1" value="50">
+        </div>
+
+        <div class="form-group">
+          <label for="prod-precio-venta">Precio de venta ($ ARS) *</label>
+          <input type="number" id="prod-precio-venta" class="input-minimal" min="0" step="1" placeholder="Calculado o manual">
+        </div>
+
+        <div class="form-group span-2">
+          <label class="checkbox-label">
+            <input type="checkbox" id="prod-redondear-modal" checked>
+            <span>Aplicar redondeo automático al precio (múltiplo de $500 / $1.000)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- VISTA PREVIA EN VIVO -->
+      <div class="live-preview-box">
+        <div class="preview-item">
+          <span class="preview-label">Costo real / u</span>
+          <strong id="preview-costo-real" class="mono-number">$ 0</strong>
+        </div>
+        <div class="preview-item">
+          <span class="preview-label">Precio final / u</span>
+          <strong id="preview-precio-sugerido" class="mono-number accent-text">$ 0</strong>
+        </div>
+        <div class="preview-item">
+          <span class="preview-label">Ganancia neta / u</span>
+          <strong id="preview-ganancia" class="mono-number profit-text">$ 0</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-cancelar-modal" class="btn-secondary">Cancelar</button>
+        <button type="submit" id="btn-guardar-producto" class="btn-primary">Guardar producto</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIÁLOGO MODAL EDITAR VENTA -->
+  <dialog id="modal-editar-venta" class="producto-modal">
+    <form id="form-editar-venta" method="dialog">
+      <div class="modal-header">
+        <h2>Editar venta</h2>
+        <button type="button" id="btn-cerrar-editar-venta" class="btn-icon-close" aria-label="Cerrar">×</button>
+      </div>
+
+      <input type="hidden" id="edit-venta-id">
+
+      <div class="modal-grid">
+        <div class="form-group">
+          <label for="edit-venta-cantidad">Cantidad *</label>
+          <input type="number" id="edit-venta-cantidad" min="1" required>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-venta-precio">Precio unitario ($ ARS) *</label>
+          <input type="number" id="edit-venta-precio" min="1" required>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-venta-fecha">Fecha *</label>
+          <input type="date" id="edit-venta-fecha" required>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-venta-metodo">Método de pago *</label>
+          <select id="edit-venta-metodo" required>
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Tarjeta">Tarjeta</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-cancelar-editar-venta" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIÁLOGO MODAL CONFIRMAR ANULACIÓN -->
+  <dialog id="modal-anular-venta" class="confirm-modal">
+    <div class="modal-header">
+      <h2>Anular venta</h2>
+      <button type="button" id="btn-cerrar-anular-venta" class="btn-icon-close" aria-label="Cerrar">×</button>
+    </div>
+    <p class="confirm-copy">¿Estás seguro de que querés anular esta venta? El stock de los productos se devolverá automáticamente al inventario.</p>
+    <div class="modal-footer">
+      <button type="button" id="btn-cancelar-anular-venta" class="btn-secondary">Cancelar</button>
+      <button type="button" id="btn-confirmar-anular-venta" class="btn-danger">Sí, anular venta</button>
+    </div>
+  </dialog>
+
+  <!-- SISTEMA DE TOAST NOTIFICATIONS -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

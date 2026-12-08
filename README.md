@@ -1,0 +1,97 @@
+# Stock ARS
+
+App sencilla para llevar el stock de reventa, calcular precios en ARS con redondeo a $500 / $1.000, registrar ventas y ver cuánto se gana.
+
+Está hecha en Node.js + Express para el backend y HTML/CSS/JS para el frontend, con MariaDB como base de datos.
+
+---
+
+## Qué hace cada sección
+
+**Productos** — Galería de productos con buscador, filtros por categoría y estado de stock (disponible, bajo stock, sin stock). Calcula automáticamente el costo real por unidad, el precio de venta sugerido y la ganancia neta. Hay un botón `+ Nuevo producto` que abre un formulario con cálculo bidireccional: si tocás el costo, el % de recargo o el precio de venta, se recalculan los demás solos. El redondeo está activo por defecto a múltiplos de $500.
+
+**Ventas** — Formulario rápido para registrar una venta. Valida que haya stock suficiente y lo descuenta automáticamente de la base de datos. También permite editar o anular ventas (la anulación devuelve el stock).
+
+**Análisis** — Tablero con recaudación bruta, ganancia neta real, unidades vendidas, desglose por método de pago, top productos más vendidos y alertas de stock bajo o agotado.
+
+---
+
+## Cómo levantarlo desde cero
+
+### 1. Clonar e instalar dependencias
+
+```bash
+git clone <url-del-repo>
+cd shit-alter
+npm install
+```
+
+### 2. Armar el archivo de entorno
+
+Copiá el ejemplo y completá con tus datos:
+
+```bash
+cp .env.example .env
+```
+
+Abrí `.env` y poné tu usuario y contraseña de MariaDB. Lo que importa es `DB_USER`, `DB_PASSWORD` y `DB_NAME`.
+
+### 3. Crear la base de datos y el usuario
+
+Entrá a MariaDB y creá la base y un usuario para esta app:
+
+```sql
+CREATE DATABASE gestion_reventa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'reventa_user'@'localhost' IDENTIFIED BY 'tu_contraseña';
+GRANT ALL PRIVILEGES ON gestion_reventa.* TO 'reventa_user'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+Ajustá `DB_USER` y `DB_PASSWORD` en tu `.env` si usaste otros nombres.
+
+### 4. Cargar el esquema
+
+```bash
+mysql -u reventa_user -p gestion_reventa < schema.sql
+```
+
+Esto crea las tablas `productos` y `ventas`.
+
+### 5. (Opcional) Cargar productos de prueba
+
+Si tenés un `compra.json` con tus compras, podés convertirlo a SQL para importar masivamente:
+
+```bash
+node generar-sql.js
+mysql -u reventa_user -p gestion_reventa < productos_iniciales.sql
+```
+
+También podés probar con los ejemplos incluidos:
+
+```bash
+mysql -u reventa_user -p gestion_reventa < productos_iniciales.example.sql
+```
+
+### 6. Correr la app
+
+```bash
+npm run dev
+```
+
+Abrí `http://localhost:3000` en el navegador.
+
+---
+
+## Stack y archivos del repositorio
+
+- `server.js` — API REST y servidor Express
+- `db.js` — Conexión a MariaDB
+- `schema.sql` — Tablas de la base de datos
+- `generar-sql.js` — Convierte `compra.json` en sentencias SQL de inserción
+- `public/index.html` — Pantallas (Productos, Ventas, Análisis)
+- `public/styles.css` — Estilos (diseño Minimal Stock UI)
+- `public/app.js` — Lógica del frontend
+- `.env.example` — Plantilla de variables de entorno
+- `compra.example.json` / `productos_iniciales.example.sql` — Ejemplos de datos
+
+No hace falta instalar nada más: no usa frameworks frontend ni librerías de gráficos.

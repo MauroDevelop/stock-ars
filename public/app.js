@@ -82,6 +82,9 @@ const dropZoneError = $('#drop-zone-error');
 const previewImagenSrc = $('#preview-imagen-src');
 const btnBrowseFile = $('#btn-browse-file');
 const btnQuitarImagen = $('#btn-quitar-imagen');
+const prodCostoPaquete = $('#prod-costo-paquete');
+const prodPiezas = $('#prod-piezas');
+const prodCostoCompra = $('#prod-costo-compra');
 
 let imagenFileSeleccionada = null; // File listo para subir (nuevo o reemplazado)
 let imagenUrlExistente = null;     // url ya guardada en BD (al editar)
@@ -570,6 +573,8 @@ const modal = $('#modal-producto');
 const form = $('#form-producto');
 
 let isManualPrecioEdit = false; // flag para evitar bucles entre inputs
+let skipCostoPaqueteSync = false; // evita bucle costo-paquete <-> costo-unitario
+let skipCostoUnitarioSync = false;
 
 const calcularPrecioDesdeInputs = () => {
   const compra = Number($('#prod-costo-compra').value) || 0;
@@ -590,6 +595,32 @@ const calcularPrecioDesdeInputs = () => {
   }
 
   return { costoReal, precioFinal, ganancia };
+};
+
+// Usuario escribe en Costo del paquete: calcula costo/u = paquete / piezas
+const actualizarDesdeCostoPaquete = () => {
+  const piezas = Number($('#prod-piezas').value) || 1;
+  const costoPaquete = Number($('#prod-costo-paquete').value) || 0;
+
+  if (costoPaquete > 0 && !skipCostoUnitarioSync) {
+    skipCostoPaqueteSync = true;
+    $('#prod-costo-compra').value = (costoPaquete / piezas).toFixed(2);
+    setTimeout(() => { skipCostoPaqueteSync = false; }, 0);
+  }
+  calcularPrecioDesdeInputs();
+};
+
+// Usuario escribe en Costo compra/u: calcula paquete = costo/u * piezas
+const actualizarDesdeCostoUnitario = () => {
+  const piezas = Number($('#prod-piezas').value) || 1;
+  const compra = Number($('#prod-costo-compra').value) || 0;
+
+  if (!skipCostoPaqueteSync) {
+    skipCostoUnitarioSync = true;
+    $('#prod-costo-paquete').value = (compra * piezas).toFixed(2);
+    setTimeout(() => { skipCostoUnitarioSync = false; }, 0);
+  }
+  calcularPrecioDesdeInputs();
 };
 
 const recalcularPrecioDesdePorcentaje = () => {
@@ -618,9 +649,26 @@ const recalcularPorcentajeDesdePrecio = () => {
 };
 
 // Escuchas de inputs forward
-['#prod-costo-compra', '#prod-costo-extra', '#prod-porcentaje'].forEach(sel => {
+['#prod-costo-extra', '#prod-porcentaje'].forEach(sel => {
   $(sel)?.addEventListener('input', recalcularPrecioDesdePorcentaje);
 });
+
+// Costo del paquete -> costo/u
+$('#prod-costo-paquete')?.addEventListener('input', actualizarDesdeCostoPaquete);
+
+// Piezas por paquete -> si hay costo de paquete, recalcular costo/u; si no, recalcular paquete desde costo/u
+$('#prod-piezas')?.addEventListener('input', () => {
+  const costoPaquete = Number($('#prod-costo-paquete').value) || 0;
+  const compra = Number($('#prod-costo-compra').value) || 0;
+  if (costoPaquete > 0) {
+    actualizarDesdeCostoPaquete();
+  } else if (compra > 0) {
+    actualizarDesdeCostoUnitario();
+  }
+});
+
+// Costo compra/u -> paquete
+$('#prod-costo-compra')?.addEventListener('input', actualizarDesdeCostoUnitario);
 
 // Escucha reverse: usuario tipea precio manual
 $('#prod-precio-venta')?.addEventListener('input', recalcularPorcentajeDesdePrecio);
@@ -642,6 +690,7 @@ const openProductoModal = (prod = null) => {
     $('#prod-stock-min').value = prod.stock_minimo ?? 2;
     $('#prod-porcentaje').value = prod.porcentaje_recargo ?? 50;
     $('#prod-costo-compra').value = prod.costo_compra ?? 0;
+    $('#prod-costo-paquete').value = ((prod.costo_compra ?? 0) * (prod.piezas_por_paquete || 1)).toFixed(2);
     $('#prod-costo-extra').value = prod.costo_extra ?? 0;
     if (prod.imagen_url) {
       mostrarPreviewImagen(prod.imagen_url, false);
@@ -651,6 +700,7 @@ const openProductoModal = (prod = null) => {
     $('#prod-id').value = '';
     $('#prod-porcentaje').value = 50;
     $('#prod-costo-compra').value = 0;
+    $('#prod-costo-paquete').value = 0;
     $('#prod-costo-extra').value = 0;
   }
   btnRedondearModal.checked = true;

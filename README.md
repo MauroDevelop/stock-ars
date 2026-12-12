@@ -8,9 +8,11 @@ Está hecha en Node.js + Express para el backend y HTML/CSS/JS para el frontend,
 
 ## Qué hace cada sección
 
-**Productos** — Galería de productos con buscador, filtros por categoría y estado de stock (disponible, bajo stock, sin stock). Calcula automáticamente el costo real por unidad, el precio de venta sugerido y la ganancia neta. Hay un botón `+ Nuevo producto` que abre un formulario con cálculo: si tocás el costo, el % de recargo o el precio de venta, se recalculan los demás solos. El redondeo está activo por defecto a múltiplos de $500.
+**Productos** — Galería de productos con buscador, filtros por categoría y estado de stock (disponible, bajo stock, sin stock). Calcula automáticamente el costo real por unidad, el precio de venta sugerido y la ganancia neta. Hay un botón `+ Nuevo producto` que abre un formulario con cálculo bidireccional: si tocás el costo, el % de recargo o el precio de venta, se recalculan los demás solos. El redondeo está activo por defecto a múltiplos de $500.
 
 Cada producto puede tener una imagen: al crear o editar un producto podés subirla arrastrándola a la zona de drop o buscándola en tu equipo. Se valida que sea un archivo de imagen (PNG, JPG, WEBP, GIF, hasta 10 MB), si seleccionás otro tipo (por ejemplo un PDF) se muestra un aviso rojo dentro del mismo formulario y un toast de error. Las imágenes se suben a `/api/upload` y se guardan en `public/uploads/`, guardando la URL en la columna `imagen_url` de la tabla `productos`. En la galería y en el drawer de detalle se muestra la imagen del producto (o un monograma si no tiene).
+
+Para compras por paquete, el formulario incluye un campo `Costo del paquete ($ ARS)` que se sincroniza automáticamente con `Costo compra / unidad` según las piezas del paquete: al escribir el costo total del paquete se calcula el costo individual, y al escribir el costo por unidad se calcula el total del paquete. Los campos aceptan valores con decimales (`step="any"`) y al editar un producto sin subir una nueva imagen ni hacer clic en "Quitar imagen", la imagen existente se conserva intacta.
 
 **Ventas** — Formulario rápido para registrar una venta. Valida que haya stock suficiente y lo descuenta automáticamente de la base de datos. También permite editar o anular ventas (la anulación devuelve el stock).
 

@@ -1000,6 +1000,12 @@ dialog:not([open]) {
   color: var(--text-muted);
 }
 
+.form-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
 .form-group input,
 .form-group select {
   background-color: var(--bg-base);

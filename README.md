@@ -8,11 +8,15 @@ Está hecha en Node.js + Express para el backend y HTML/CSS/JS para el frontend,
 
 ## Qué hace cada sección
 
-**Productos** — Galería de productos con buscador, filtros por categoría y estado de stock (disponible, bajo stock, sin stock). Calcula automáticamente el costo real por unidad, el precio de venta sugerido y la ganancia neta. Hay un botón `+ Nuevo producto` que abre un formulario con cálculo bidireccional: si tocás el costo, el % de recargo o el precio de venta, se recalculan los demás solos. El redondeo está activo por defecto a múltiplos de $500.
+**Productos** — Galería de productos con buscador, filtros por categoría y estado de stock (disponible, bajo stock, sin stock). Calcula automáticamente el costo real por unidad, el precio de venta sugerido y la ganancia neta. Hay un botón `+ Nuevo producto` que abre un formulario con cálculo: si tocás el costo, el % de recargo o el precio de venta, se recalculan los demás solos. El redondeo está activo por defecto a múltiplos de $500.
+
+Cada producto puede tener una imagen: al crear o editar un producto podés subirla arrastrándola a la zona de drop o buscándola en tu equipo. Se valida que sea un archivo de imagen (PNG, JPG, WEBP, GIF, hasta 10 MB), si seleccionás otro tipo (por ejemplo un PDF) se muestra un aviso rojo dentro del mismo formulario y un toast de error. Las imágenes se suben a `/api/upload` y se guardan en `public/uploads/`, guardando la URL en la columna `imagen_url` de la tabla `productos`. En la galería y en el drawer de detalle se muestra la imagen del producto (o un monograma si no tiene).
 
 **Ventas** — Formulario rápido para registrar una venta. Valida que haya stock suficiente y lo descuenta automáticamente de la base de datos. También permite editar o anular ventas (la anulación devuelve el stock).
 
 **Análisis** — Tablero con recaudación bruta, ganancia neta real, unidades vendidas, desglose por método de pago, top productos más vendidos y alertas de stock bajo o agotado.
+
+**Notificaciones (toasts)** — Los mensajes de éxito/error se muestran en una esquina inferior derecha mediante `popover="manual"` (capa superior del navegador). Los toasts de error tienen fondo rojo de alto contraste, icono `⚠️`, texto más grande y sombra para que se lean con claridad.
 
 ---
 
@@ -21,8 +25,8 @@ Está hecha en Node.js + Express para el backend y HTML/CSS/JS para el frontend,
 ### 1. Clonar e instalar dependencias
 
 ```bash
-git clone <url-del-repo>
-cd shit-alter
+git clone https://github.com/MauroDevelop/stock-ars.git
+cd stock-ars
 npm install
 ```
 

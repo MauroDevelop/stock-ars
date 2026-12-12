@@ -35,21 +35,143 @@ const applyRounding = (rawPrice) => {
 const showToast = (message, type = 'success') => {
   const container = $('#toast-container');
   if (!container) return;
+
+  if (container.showPopover) {
+    try {
+      if (container.matches(':popover-open')) {
+        container.hidePopover();
+      }
+      container.showPopover();
+    } catch (e) {
+      try { container.showPopover(); } catch (err) {}
+    }
+  }
+
   const toast = document.createElement('div');
   toast.className = `toast-item ${type}`;
-  toast.textContent = message;
+  const icon = type === 'error' ? '⚠️' : type === 'warning' ? '⚡' : '✓';
+  toast.innerHTML = `<span class="toast-icon" aria-hidden="true">${icon}</span><span class="toast-text">${message}</span>`;
   container.appendChild(toast);
 
   setTimeout(() => {
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(6px)';
     toast.style.transition = 'all 180ms ease-out';
-    setTimeout(() => toast.remove(), 200);
-  }, 3200);
+    setTimeout(() => {
+      toast.remove();
+      if (container.showPopover && container.children.length === 0 && container.matches(':popover-open')) {
+        try { container.hidePopover(); } catch (e) {}
+      }
+    }, 200);
+  }, 4000);
 };
 
 // Referencias al modal de producto
 const btnRedondearModal = $('#prod-redondear-modal');
+
+// ==========================================
+// DROP ZONE: IMAGEN DE PRODUCTO (drag & drop)
+// ==========================================
+
+const dropZone = $('#drop-zone');
+const prodImagenFile = $('#prod-imagen-file');
+const prodImagenUrlInput = $('#prod-imagen-url');
+const dropZonePrompt = $('#drop-zone-prompt');
+const dropZonePreview = $('#drop-zone-preview');
+const dropZoneError = $('#drop-zone-error');
+const previewImagenSrc = $('#preview-imagen-src');
+const btnBrowseFile = $('#btn-browse-file');
+const btnQuitarImagen = $('#btn-quitar-imagen');
+
+let imagenFileSeleccionada = null; // File listo para subir (nuevo o reemplazado)
+let imagenUrlExistente = null;     // url ya guardada en BD (al editar)
+
+// Muestra la vista previa de una imagen (File o URL)
+const mostrarPreviewImagen = (fuente, esArchivo = false) => {
+  if (esArchivo && fuente) {
+    previewImagenSrc.src = URL.createObjectURL(fuente);
+    imagenFileSeleccionada = fuente;
+  } else if (fuente) {
+    previewImagenSrc.src = fuente;
+    imagenFileSeleccionada = null;
+    imagenUrlExistente = fuente;
+  } else {
+    limpiarPreviewImagen();
+    return;
+  }
+  dropZonePrompt.classList.add('hidden');
+  dropZonePreview.classList.remove('hidden');
+};
+
+const limpiarPreviewImagen = () => {
+  previewImagenSrc.src = '';
+  imagenFileSeleccionada = null;
+  imagenUrlExistente = null;
+  prodImagenUrlInput.value = '';
+  prodImagenFile.value = '';
+  dropZonePrompt.classList.remove('hidden');
+  dropZonePreview.classList.add('hidden');
+  ocultarErrorImagenModal();
+};
+
+const mostrarErrorImagenModal = (mensaje) => {
+  if (!dropZoneError) return;
+  dropZoneError.textContent = mensaje;
+  dropZoneError.classList.remove('hidden');
+};
+
+const ocultarErrorImagenModal = () => {
+  if (!dropZoneError) return;
+  dropZoneError.classList.add('hidden');
+};
+
+// Selector de archivos desde el botón "buscar en tu equipo"
+btnBrowseFile?.addEventListener('click', () => {
+  prodImagenFile.value = '';
+  prodImagenFile.click();
+});
+
+prodImagenFile?.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    mostrarErrorImagenModal('Seleccioná un archivo de imagen válido (PNG, JPG, WEBP, GIF)');
+    showToast('Seleccioná un archivo de imagen válido (PNG, JPG, WEBP, GIF)', 'error');
+    return;
+  }
+  ocultarErrorImagenModal();
+  mostrarPreviewImagen(file, true);
+});
+
+// Quitar imagen seleccionada / existente
+btnQuitarImagen?.addEventListener('click', () => {
+  limpiarPreviewImagen();
+  showToast('Imagen removida del producto');
+});
+
+// Drag & drop sobre la zona
+dropZone?.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+
+dropZone?.addEventListener('dragleave', () => {
+  dropZone.classList.remove('dragover');
+});
+
+dropZone?.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    mostrarErrorImagenModal('Soltá un archivo de imagen válido (PNG, JPG, WEBP, GIF)');
+    showToast('Soltá un archivo de imagen válido (PNG, JPG, WEBP, GIF)', 'error');
+    return;
+  }
+  ocultarErrorImagenModal();
+  mostrarPreviewImagen(file, true);
+});
 
 // ==========================================
 // NAVEGACIÓN ENTRE PESTAÑAS
@@ -109,6 +231,19 @@ const api = {
     if (!res.ok) {
       const err = await res.json();
       throw new Error(err.error || 'Error al actualizar producto');
+    }
+    return res.json();
+  },
+  async uploadImage(file) {
+    const formData = new FormData();
+    formData.append('imagen', file);
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      body: formData
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al subir la imagen');
     }
     return res.json();
   },
@@ -307,7 +442,7 @@ const renderGrid = () => {
     return `
       <article class="product-card" data-id="${p.id}">
         <div class="card-visual">
-          <span class="card-monogram">${monogram}</span>
+          ${p.imagen_url ? `<img class="card-img" src="${p.imagen_url}" alt="${p.nombre}">` : `<span class="card-monogram">${monogram}</span>`}
           <span class="stock-pill ${stockClass}">${stockLabel}</span>
         </div>
         <div class="card-info">
@@ -349,9 +484,12 @@ const openDrawer = (id) => {
 
   const body = $('#drawer-body');
   body.innerHTML = `
-    <div>
-      <h2 class="drawer-title">${p.nombre}</h2>
-      <p class="drawer-subtitle">${p.variante || ''} ${p.categoria ? `· ${p.categoria}` : ''}</p>
+    <div class="drawer-header-contenido">
+      ${p.imagen_url ? `<img class="drawer-imagen" src="${p.imagen_url}" alt="${p.nombre}">` : `<span class="card-monogram" style="font-size: 3rem;">${(p.nombre || 'P').charAt(0).toUpperCase()}</span>`}
+      <div>
+        <h2 class="drawer-title">${p.nombre}</h2>
+        <p class="drawer-subtitle">${p.variante || ''} ${p.categoria ? `· ${p.categoria}` : ''}</p>
+      </div>
     </div>
 
     <div class="drawer-section-box">
@@ -491,6 +629,7 @@ btnRedondearModal?.addEventListener('change', recalcularPrecioDesdePorcentaje);
 
 const openProductoModal = (prod = null) => {
   form.reset();
+  limpiarPreviewImagen(); // reset del drop zone
   if (prod) {
     $('#modal-producto-titulo').textContent = 'Editar producto';
     $('#prod-id').value = prod.id;
@@ -503,6 +642,9 @@ const openProductoModal = (prod = null) => {
     $('#prod-porcentaje').value = prod.porcentaje_recargo ?? 50;
     $('#prod-costo-compra').value = prod.costo_compra ?? 0;
     $('#prod-costo-extra').value = prod.costo_extra ?? 0;
+    if (prod.imagen_url) {
+      mostrarPreviewImagen(prod.imagen_url, false);
+    }
   } else {
     $('#modal-producto-titulo').textContent = 'Nuevo producto';
     $('#prod-id').value = '';
@@ -531,8 +673,21 @@ form?.addEventListener('submit', async (e) => {
     stock_minimo: Number($('#prod-stock-min').value) || 2,
     porcentaje_recargo: Number($('#prod-porcentaje').value) || 50,
     costo_compra: Number($('#prod-costo-compra').value) || 0,
-    costo_extra: Number($('#prod-costo-extra').value) || 0
+    costo_extra: Number($('#prod-costo-extra').value) || 0,
+    imagen_url: $('#prod-imagen-url').value.trim() || null
   };
+
+  // Si hay una imagen nueva seleccionada (drag & drop o buscador), subirla primero
+  if (imagenFileSeleccionada) {
+    try {
+      const { url } = await api.uploadImage(imagenFileSeleccionada);
+      payload.imagen_url = url;
+    } catch (err) {
+      mostrarErrorImagenModal(err.message);
+      showToast(err.message, 'error');
+      return;
+    }
+  }
 
   try {
     if (idVal) {

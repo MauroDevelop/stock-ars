@@ -1,5 +1,7 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
 require('dotenv').config();
 
 const pool = require('./db');
@@ -7,10 +9,55 @@ const pool = require('./db');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Configuración de multer para subir imágenes de productos
+const uploadsDir = path.join(__dirname, 'public', 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const ext = path.extname(file.originalname) || '.jpg';
+    cb(null, 'prod-' + uniqueSuffix + ext);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // Máximo 10MB
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Solo se permiten archivos de imagen (JPG, PNG, WEBP, GIF)'));
+    }
+  }
+});
+
 // Middlewares
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Endpoint para subir imágenes solas (drag & drop o selector de archivos)
+app.post('/api/upload', (req, res) => {
+  upload.single('imagen')(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      return res.status(400).json({ error: `Error de subida: ${err.message}` });
+    } else if (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'No se envió ningún archivo de imagen.' });
+    }
+    const imageUrl = `/uploads/${req.file.filename}`;
+    res.json({ url: imageUrl });
+  });
+});
 
 // ==========================================
 // ENDPOINTS DE PRODUCTOS
@@ -31,6 +78,7 @@ app.get('/api/productos', async (req, res) => {
         costo_compra,
         costo_extra,
         porcentaje_recargo,
+        imagen_url,
         ROUND(costo_compra + costo_extra, 2) AS costo_total_unitario,
         ROUND((costo_compra + costo_extra) * (1 + (porcentaje_recargo / 100)), 2) AS precio_sugerido,
         creado_en,
@@ -57,7 +105,8 @@ app.post('/api/productos', async (req, res) => {
       stock_minimo = 2,
       costo_compra = 0.00,
       costo_extra = 0.00,
-      porcentaje_recargo = 50.00
+      porcentaje_recargo = 50.00,
+      imagen_url = null
     } = req.body;
 
     if (!nombre || !variante) {
@@ -66,8 +115,8 @@ app.post('/api/productos', async (req, res) => {
 
     const [result] = await pool.query(`
       INSERT INTO productos
-      (nombre, variante, categoria, piezas_por_paquete, stock_actual, stock_minimo, costo_compra, costo_extra, porcentaje_recargo)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (nombre, variante, categoria, piezas_por_paquete, stock_actual, stock_minimo, costo_compra, costo_extra, porcentaje_recargo, imagen_url)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       nombre,
       variante,
@@ -77,7 +126,8 @@ app.post('/api/productos', async (req, res) => {
       Number(stock_minimo) || 2,
       Number(costo_compra) || 0,
       Number(costo_extra) || 0,
-      Number(porcentaje_recargo) || 50.00
+      Number(porcentaje_recargo) || 50.00,
+      imagen_url || null
     ]);
 
     const [nuevo] = await pool.query('SELECT * FROM productos WHERE id = ?', [result.insertId]);
@@ -101,7 +151,8 @@ app.put('/api/productos/:id', async (req, res) => {
       stock_minimo,
       costo_compra,
       costo_extra,
-      porcentaje_recargo
+      porcentaje_recargo,
+      imagen_url
     } = req.body;
 
     const [existente] = await pool.query('SELECT * FROM productos WHERE id = ?', [id]);
@@ -119,7 +170,8 @@ app.put('/api/productos/:id', async (req, res) => {
         stock_minimo = COALESCE(?, stock_minimo),
         costo_compra = COALESCE(?, costo_compra),
         costo_extra = COALESCE(?, costo_extra),
-        porcentaje_recargo = COALESCE(?, porcentaje_recargo)
+        porcentaje_recargo = COALESCE(?, porcentaje_recargo),
+        imagen_url = ?
       WHERE id = ?
     `, [
       nombre,
@@ -131,6 +183,7 @@ app.put('/api/productos/:id', async (req, res) => {
       costo_compra,
       costo_extra,
       porcentaje_recargo,
+      imagen_url !== undefined ? imagen_url : existente[0].imagen_url,
       id
     ]);
 

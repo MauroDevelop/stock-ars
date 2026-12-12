@@ -8,6 +8,7 @@ node_modules/
 # Datos locales e inicializaciones autogeneradas
 compra.json
 productos_iniciales.sql
+public/uploads/
 
 # Logs y archivos del sistema
 *.log

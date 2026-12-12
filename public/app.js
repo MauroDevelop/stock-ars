@@ -95,6 +95,7 @@ const mostrarPreviewImagen = (fuente, esArchivo = false) => {
     previewImagenSrc.src = fuente;
     imagenFileSeleccionada = null;
     imagenUrlExistente = fuente;
+    prodImagenUrlInput.value = fuente;
   } else {
     limpiarPreviewImagen();
     return;

@@ -18,7 +18,15 @@ Para compras por paquete, el formulario incluye un campo `Costo del paquete ($ A
 
 **Análisis** — Tablero con recaudación bruta, ganancia neta real, unidades vendidas, desglose por método de pago, top productos más vendidos y alertas de stock bajo o agotado.
 
-**Notificaciones (toasts)** — Los mensajes de éxito/error se muestran en una esquina inferior derecha mediante `popover="manual"` (capa superior del navegador). Los toasts de error tienen fondo rojo de alto contraste, icono `⚠️`, texto más grande y sombra para que se lean con claridad.
+**Notificaciones (toasts)** — Los mensajes de éxito/error se muestran en una esquina inferior derecha mediante `popover="manual"` (capa superior del navegador). Los toasts de error tienen fondo rojo de alto contraste, icono `⚠️`.
+
+**Papelera de reciclaje** — Los productos que ya no se venden pueden enviarse a una papelera en lugar de borrarse directamente. Desde la galería de productos, el drawer de detalle o el formulario de edición (botón `🗑️ Enviar a papelera`) se ocultan de la vista principal pero se conservan en la base de datos con la marca `en_papelera = 1`.
+
+En la vista "Papelera de reciclaje" se listan con imagen, nombre, variante y stock. Desde cada tarjeta se puede:
+- **Restaurar a la galería**, opcionalmente indicando un nuevo stock (vuelve a `en_papelera = 0` y reaparece en productos y en el análisis).
+- **Eliminar definitivamente**, que borra el registro y su imagen asociada en `public/uploads/` (no se deshace).
+
+El tablero de Análisis excluye automáticamente los productos en papelera (no aparecen en stock bajo/agotado ni en los top de ventas). Al iniciar el servidor, si la columna `en_papelera` no existe en la tabla `productos`, se agrega automáticamente con una migración segura (`ALTER TABLE ... ADD COLUMN`), por lo que no hace falta ejecutar SQL a mano en bases ya creadas.
 
 ---
 

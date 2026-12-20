@@ -63,7 +63,7 @@ app.post('/api/upload', (req, res) => {
 // ENDPOINTS DE PRODUCTOS
 // ==========================================
 
-// GET /api/productos - Obtener todos los productos
+// GET /api/productos - Obtener todos los productos activos (no en papelera)
 app.get('/api/productos', async (req, res) => {
   try {
     const [rows] = await pool.query(`
@@ -79,11 +79,13 @@ app.get('/api/productos', async (req, res) => {
         costo_extra,
         porcentaje_recargo,
         imagen_url,
+        en_papelera,
         ROUND(costo_compra + costo_extra, 2) AS costo_total_unitario,
         ROUND((costo_compra + costo_extra) * (1 + (porcentaje_recargo / 100)), 2) AS precio_sugerido,
         creado_en,
         actualizado_en
       FROM productos
+      WHERE en_papelera = 0
       ORDER BY id DESC
     `);
     res.json(rows);
@@ -92,6 +94,41 @@ app.get('/api/productos', async (req, res) => {
     res.status(500).json({ error: 'Error al obtener los productos' });
   }
 });
+
+// GET /api/papelera - Obtener los productos en la papelera de reciclaje
+const getPapeleraHandler = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        id,
+        nombre,
+        variante,
+        categoria,
+        piezas_por_paquete,
+        stock_actual,
+        stock_minimo,
+        costo_compra,
+        costo_extra,
+        porcentaje_recargo,
+        imagen_url,
+        en_papelera,
+        ROUND(costo_compra + costo_extra, 2) AS costo_total_unitario,
+        ROUND((costo_compra + costo_extra) * (1 + (porcentaje_recargo / 100)), 2) AS precio_sugerido,
+        creado_en,
+        actualizado_en
+      FROM productos
+      WHERE en_papelera = 1
+      ORDER BY id DESC
+    `);
+    res.json(rows);
+  } catch (error) {
+    console.error('Error GET /api/papelera:', error);
+    res.status(500).json({ error: 'Error al obtener los productos de la papelera' });
+  }
+};
+
+app.get('/api/papelera', getPapeleraHandler);
+app.get('/api/productos/papelera', getPapeleraHandler);
 
 // POST /api/productos - Crear un nuevo producto
 app.post('/api/productos', async (req, res) => {
@@ -210,6 +247,96 @@ app.delete('/api/productos/:id', async (req, res) => {
       return res.status(400).json({ error: 'No se puede eliminar el producto porque tiene ventas registradas.' });
     }
     res.status(500).json({ error: 'Error al eliminar el producto' });
+  }
+});
+
+// ==========================================
+// PAPELERA DE RECICLAJE
+// ==========================================
+
+// PUT /api/productos/:id/papelera - Enviar un producto a la papelera (en_papelera = 1)
+app.put('/api/productos/:id/papelera', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [existente] = await pool.query('SELECT id FROM productos WHERE id = ?', [id]);
+    if (existente.length === 0) {
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    await pool.query('UPDATE productos SET en_papelera = 1 WHERE id = ?', [id]);
+    res.json({ mensaje: 'Producto enviado a la papelera de reciclaje' });
+  } catch (error) {
+    console.error('Error PUT /api/productos/:id/papelera:', error);
+    res.status(500).json({ error: 'Error al enviar el producto a la papelera' });
+  }
+});
+
+// PUT /api/productos/:id/restaurar - Restaurar un producto de la papelera a la galería
+// Permite actualizar el stock_actual en el mismo paso si se ingresó nuevo stock.
+app.put('/api/productos/:id/restaurar', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { stock_actual } = req.body;
+
+    const [existente] = await pool.query('SELECT * FROM productos WHERE id = ?', [id]);
+    if (existente.length === 0) {
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    if (stock_actual !== undefined && stock_actual !== null && stock_actual !== '') {
+      await pool.query(
+        'UPDATE productos SET en_papelera = 0, stock_actual = ? WHERE id = ?',
+        [Number(stock_actual) || 0, id]
+      );
+    } else {
+      await pool.query('UPDATE productos SET en_papelera = 0 WHERE id = ?', [id]);
+    }
+
+    const [actualizado] = await pool.query('SELECT * FROM productos WHERE id = ?', [id]);
+    res.json({ mensaje: 'Producto restaurado a la galería', producto: actualizado[0] });
+  } catch (error) {
+    console.error('Error PUT /api/productos/:id/restaurar:', error);
+    res.status(500).json({ error: 'Error al restaurar el producto' });
+  }
+});
+
+// DELETE /api/productos/:id/definitivo - Eliminar definitivamente un producto
+// y borrar su imagen asociada en public/uploads/ si corresponde.
+app.delete('/api/productos/:id/definitivo', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const [existente] = await pool.query('SELECT imagen_url FROM productos WHERE id = ?', [id]);
+    if (existente.length === 0) {
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    const producto = existente[0];
+    const [result] = await pool.query('DELETE FROM productos WHERE id = ?', [id]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    // Borrar imagen asociada en public/uploads/ si corresponde
+    if (producto.imagen_url) {
+      try {
+        const imagePath = path.join(__dirname, 'public', producto.imagen_url);
+        if (fs.existsSync(imagePath)) {
+          fs.unlinkSync(imagePath);
+        }
+      } catch (imgErr) {
+        console.error('Error borrando imagen:', imgErr);
+      }
+    }
+
+    res.json({ mensaje: 'Producto eliminado definitivamente' });
+  } catch (error) {
+    console.error('Error DELETE /api/productos/:id/definitivo:', error);
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+      return res.status(400).json({ error: 'No se puede eliminar el producto porque tiene ventas registradas.' });
+    }
+    res.status(500).json({ error: 'Error al eliminar el producto definitivamente' });
   }
 });
 
@@ -500,7 +627,7 @@ app.get('/api/analisis', async (req, res) => {
           ELSE 'OK'
         END AS estado_stock
       FROM productos
-      WHERE stock_actual <= stock_minimo
+      WHERE en_papelera = 0 AND stock_actual <= stock_minimo
       ORDER BY stock_actual ASC, nombre ASC
     `);
 
@@ -525,7 +652,24 @@ app.get('/api/analisis', async (req, res) => {
   }
 });
 
+// ==========================================
+// MIGRACIÓN SEGURA: agregar columna en_papelera si no existe
+// ==========================================
+async function runMigrations() {
+  try {
+    const [cols] = await pool.query("SHOW COLUMNS FROM productos WHERE Field = 'en_papelera'");
+    if (cols.length === 0) {
+      await pool.query("ALTER TABLE productos ADD COLUMN en_papelera INT NOT NULL DEFAULT 0 AFTER imagen_url");
+      console.log('📦 Migración: columna en_papelera agregada a productos');
+    }
+  } catch (error) {
+    console.error('❌ Error en migración de en_papelera:', error);
+  }
+}
+
+runMigrations();
+
 // Crear carpeta public si no existe e iniciar servidor
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`🚀 Servidor corriendo en http://localhost:${PORT}`);
 });

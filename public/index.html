@@ -19,6 +19,9 @@
     </div>
     <nav class="header-nav" aria-label="Navegación principal">
       <button class="nav-tab active" data-view="productos">Productos</button>
+      <button class="nav-tab" data-view="papelera" id="nav-tab-papelera">
+        Papelera <span id="header-papelera-badge" class="alert-dot" title="Productos en la papelera"></span>
+      </button>
       <button class="nav-tab" data-view="ventas">Ventas</button>
       <button class="nav-tab" data-view="analisis">
         Análisis
@@ -80,12 +83,34 @@
 
         <div class="section-actions">
           <button id="btn-nuevo-producto" class="btn-primary">+ Nuevo producto</button>
+          <button id="btn-ver-papelera" class="btn-secondary btn-small" title="Ver papelera de reciclaje">🗑️ Papelera de reciclaje</button>
         </div>
       </div>
 
       <!-- GALERÍA DE 4 COLUMNAS -->
       <div id="grid-productos" class="productos-grid">
         <!-- Tarjetas renderizadas por JS -->
+      </div>
+    </section>
+
+    <!-- VISTA: PAPELERA DE RECICLAJE -->
+    <section id="view-papelera" class="view-section">
+      <div class="section-heading-row">
+        <div class="section-title-group">
+          <h1 class="display-title">Papelera de reciclaje</h1>
+          <p class="card-subtitle">Productos ocultos de la galería principal. Podés restaurarlos o eliminarlos definitivamente.</p>
+        </div>
+        <div class="section-actions">
+          <button id="btn-volver-galeria-papelera" class="btn-secondary btn-small">← Volver a la galería</button>
+        </div>
+      </div>
+
+      <div id="grid-papelera" class="productos-grid">
+        <!-- Tarjetas de productos en la papelera renderizadas por JS -->
+      </div>
+      <div id="papelera-vacia" style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--text-muted); display: none;">
+        <p style="font-size: 2rem; margin-bottom: 8px;">🗑️</p>
+        <p>La papelera está vacía.</p>
       </div>
     </section>
 
@@ -334,6 +359,7 @@
       </div>
 
       <div class="modal-footer">
+        <button type="button" id="btn-modal-papelera" class="btn-secondary danger-hover hidden" style="margin-right: auto;">🗑️ Enviar a papelera</button>
         <button type="button" id="btn-cancelar-modal" class="btn-secondary">Cancelar</button>
         <button type="submit" id="btn-guardar-producto" class="btn-primary">Guardar producto</button>
       </div>
@@ -393,6 +419,60 @@
     <div class="modal-footer">
       <button type="button" id="btn-cancelar-anular-venta" class="btn-secondary">Cancelar</button>
       <button type="button" id="btn-confirmar-anular-venta" class="btn-danger">Sí, anular venta</button>
+    </div>
+  </dialog>
+
+  <!-- DIÁLOGO MODAL CONFIRMAR ENVIAR A PAPELERA -->
+  <dialog id="modal-papelera" class="confirm-modal">
+    <div class="modal-header">
+      <h2>Enviar a papelera</h2>
+      <button type="button" id="btn-cerrar-papelera" class="btn-icon-close" aria-label="Cerrar">×</button>
+    </div>
+    <p class="confirm-copy" id="papelera-copy"></p>
+    <div class="modal-footer">
+      <button type="button" id="btn-cancelar-papelera" class="btn-secondary">Cancelar</button>
+      <button type="button" id="btn-confirmar-papelera" class="btn-danger">Sí, enviar a papelera</button>
+    </div>
+  </dialog>
+
+  <!-- DIÁLOGO MODAL RESTAURAR DE PAPELERA (con stock) -->
+  <dialog id="modal-restaurar-papelera" class="producto-modal">
+    <form id="form-restaurar-papelera" method="dialog">
+      <div class="modal-header">
+        <h2>Restaurar a la galería</h2>
+        <button type="button" id="btn-cerrar-restaurar-papelera" class="btn-icon-close" aria-label="Cerrar">×</button>
+      </div>
+
+      <input type="hidden" id="restaurar-id">
+
+      <div class="modal-grid">
+        <div class="form-group span-2">
+          <label id="restaurar-nombre" for="restaurar-stock"></label>
+          <p class="form-hint" style="margin-top: 6px;">Ingresá el nuevo stock (dejar vacío para restaurar tal cual está).</p>
+        </div>
+        <div class="form-group span-2">
+          <label for="restaurar-stock">Nuevo stock (unidades)</label>
+          <input type="number" id="restaurar-stock" min="0" value="0" placeholder="0">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-cancelar-restaurar-papelera" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Restaurar producto</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIÁLOGO MODAL CONFIRMAR ELIMINACIÓN DEFINITIVA -->
+  <dialog id="modal-eliminar-definitivo" class="confirm-modal">
+    <div class="modal-header">
+      <h2>Eliminar definitivamente</h2>
+      <button type="button" id="btn-cerrar-eliminar-definitivo" class="btn-icon-close" aria-label="Cerrar">×</button>
+    </div>
+    <p class="confirm-copy" id="eliminar-definitivo-copy"></p>
+    <div class="modal-footer">
+      <button type="button" id="btn-cancelar-eliminar-definitivo" class="btn-secondary">Cancelar</button>
+      <button type="button" id="btn-confirmar-eliminar-definitivo" class="btn-danger">Sí, eliminar definitivamente</button>
     </div>
   </dialog>
 

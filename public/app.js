@@ -6,6 +6,7 @@ const storedRounding = localStorage.getItem('stock Ars_rounding');
 const state = {
   productos: [],
   filteredProductos: [],
+  papelera: [],
   ventas: [],
   analisis: null,
   roundingStep: storedRounding !== null ? Number(storedRounding) : 500,
@@ -194,6 +195,8 @@ const switchView = (viewName) => {
     loadVentas();
   } else if (viewName === 'analisis') {
     loadAnalisis();
+  } else if (viewName === 'papelera') {
+    loadPapelera();
   } else if (viewName === 'productos') {
     loadProductos();
   }
@@ -298,6 +301,46 @@ const api = {
   async getAnalisis() {
     const res = await fetch('/api/analisis');
     if (!res.ok) throw new Error('Error al obtener análisis');
+    return res.json();
+  },
+
+  // Papelera de reciclaje
+  async getPapelera() {
+    const res = await fetch('/api/papelera');
+    if (!res.ok) throw new Error('Error al obtener la papelera');
+    return res.json();
+  },
+  async enviarAPapelera(id) {
+    const res = await fetch(`/api/productos/${id}/papelera`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al enviar el producto a la papelera');
+    }
+    return res.json();
+  },
+  async restaurarProducto(id, stock_actual) {
+    const res = await fetch(`/api/productos/${id}/restaurar`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stock_actual })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al restaurar el producto');
+    }
+    return res.json();
+  },
+  async eliminarDefinitivo(id) {
+    const res = await fetch(`/api/productos/${id}/definitivo`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al eliminar el producto');
+    }
     return res.json();
   }
 };
@@ -539,6 +582,7 @@ const openDrawer = (id) => {
 
     <div class="drawer-actions">
       <button class="btn-secondary" id="btn-drawer-editar">Editar producto</button>
+      <button class="btn-papelera" id="btn-drawer-papelera">🗑️ Enviar a papelera</button>
       <button class="btn-primary" id="btn-drawer-vender">Vender</button>
     </div>
   `;
@@ -546,6 +590,11 @@ const openDrawer = (id) => {
   $('#btn-drawer-editar').addEventListener('click', () => {
     closeDrawer();
     openProductoModal(p);
+  });
+
+  $('#btn-drawer-papelera').addEventListener('click', () => {
+    closeDrawer();
+    openPapeleraConfirm(p);
   });
 
   $('#btn-drawer-vender').addEventListener('click', () => {
@@ -706,6 +755,20 @@ const openProductoModal = (prod = null) => {
   btnRedondearModal.checked = true;
   calcularPrecioDesdeInputs();
   modal.showModal();
+
+  // Mostrar u ocultar el botón "Enviar a papelera" solo en modo edición
+  const btnModalPapelera = $('#btn-modal-papelera');
+  if (btnModalPapelera) {
+    if (prod) {
+      btnModalPapelera.classList.remove('hidden');
+      btnModalPapelera.onclick = () => {
+        modal.close();
+        openPapeleraConfirm(prod);
+      };
+    } else {
+      btnModalPapelera.classList.add('hidden');
+    }
+  }
 };
 
 $('#btn-nuevo-producto')?.addEventListener('click', () => openProductoModal(null));
@@ -750,6 +813,180 @@ form?.addEventListener('submit', async (e) => {
     }
     modal.close();
     await loadProductos();
+    if (state.analisis) await loadAnalisis();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
+// ==========================================
+// PAPELERA DE RECICLAJE
+// ==========================================
+
+const btnVerPapelera = $('#btn-ver-papelera');
+const btnVolverPapelera = $('#btn-volver-galeria-papelera');
+
+btnVerPapelera?.addEventListener('click', () => {
+  switchView('papelera');
+});
+
+btnVolverPapelera?.addEventListener('click', () => {
+  switchView('productos');
+});
+
+const loadPapelera = async () => {
+  try {
+    state.papelera = await api.getPapelera();
+    renderPapelera();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+};
+
+const renderPapelera = () => {
+  const grid = $('#grid-papelera');
+  const empty = $('#papelera-vacia');
+  if (!grid || !empty) return;
+
+  // Actualizar badge del header
+  const badge = $('#header-papelera-badge');
+  if (badge) {
+    badge.textContent = String(state.papelera.length);
+    badge.classList.toggle('hidden', state.papelera.length === 0);
+  }
+
+  if (state.papelera.length === 0) {
+    grid.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+
+  empty.style.display = 'none';
+  grid.innerHTML = state.papelera.map(p => {
+    const costoReal = Number(p.costo_compra) + Number(p.costo_extra);
+    const monogram = (p.nombre || 'P').charAt(0).toUpperCase();
+
+    return `
+      <article class="papelera-card" data-id="${p.id}">
+        <div class="papelera-visual">
+          ${p.imagen_url ? `<img class="card-img" src="${p.imagen_url}" alt="${p.nombre}">` : `<span class="papelera-monogram">${monogram}</span>`}
+        </div>
+        <div class="papelera-info">
+          <div class="papelera-nombre" title="${p.nombre}">${p.nombre}</div>
+          <div class="papelera-variante">${p.variante || ''}</div>
+          <div class="papelera-stock">Stock: ${p.stock_actual} u</div>
+        </div>
+        <div class="papelera-actions">
+          <button class="btn-restaurar" data-action="restaurar-papelera" data-id="${p.id}">Agregar stock y restaurar</button>
+          <button class="btn-eliminar-definitivo" data-action="eliminar-definitivo" data-id="${p.id}">Eliminar definitivamente</button>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  $$('[data-action="restaurar-papelera"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      openRestaurarPapeleraModal(id);
+    });
+  });
+
+  $$('[data-action="eliminar-definitivo"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const p = state.papelera.find(prod => prod.id === id);
+      if (p) openEliminarDefinitivoConfirm(p);
+    });
+  });
+};
+
+// Confirmar enviar a papelera
+const modalPapelera = $('#modal-papelera');
+let papeleraConfirmId = null;
+
+$('#btn-cerrar-papelera')?.addEventListener('click', () => modalPapelera.close());
+$('#btn-cancelar-papelera')?.addEventListener('click', () => modalPapelera.close());
+
+const openPapeleraConfirm = (p) => {
+  papeleraConfirmId = p.id;
+  $('#papelera-copy').textContent = `¿Enviar "${p.nombre}" (${p.variante || ''}) a la papelera de reciclaje? Se ocultará de la galería principal pero se podrá restaurar más tarde.`;
+  modalPapelera.showModal();
+};
+
+$('#btn-confirmar-papelera')?.addEventListener('click', async () => {
+  const id = papeleraConfirmId;
+  if (!id) return;
+  try {
+    await api.enviarAPapelera(id);
+    showToast('Producto enviado a la papelera de reciclaje');
+    modalPapelera.close();
+    papeleraConfirmId = null;
+    await loadProductos();
+    if (state.analisis) await loadAnalisis();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
+// Restaurar de papelera (con nuevo stock opcional)
+const modalRestaurar = $('#modal-restaurar-papelera');
+let restaurarId = null;
+
+$('#btn-cerrar-restaurar-papelera')?.addEventListener('click', () => modalRestaurar.close());
+$('#btn-cancelar-restaurar-papelera')?.addEventListener('click', () => modalRestaurar.close());
+
+const openRestaurarPapeleraModal = (id) => {
+  const p = state.papelera.find(prod => prod.id === id);
+  if (!p) return;
+  restaurarId = id;
+  $('#restaurar-id').value = String(id);
+  $('#restaurar-nombre').textContent = `Restaurar "${p.nombre}" (${p.variante || ''})`;
+  $('#restaurar-stock').value = String(p.stock_actual);
+  modalRestaurar.showModal();
+};
+
+$('#form-restaurar-papelera')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = restaurarId;
+  if (!id) return;
+  const stockVal = $('#restaurar-stock').value.trim();
+  const stock_actual = stockVal === '' ? undefined : Number(stockVal);
+  try {
+    await api.restaurarProducto(id, stock_actual);
+    showToast('Producto restaurado a la galería');
+    modalRestaurar.close();
+    restaurarId = null;
+    $('#restaurar-stock').value = '0';
+    await loadPapelera();
+    await loadProductos();
+    if (state.analisis) await loadAnalisis();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
+// Confirmar eliminación definitiva
+const modalEliminarDef = $('#modal-eliminar-definitivo');
+let eliminarDefId = null;
+
+$('#btn-cerrar-eliminar-definitivo')?.addEventListener('click', () => modalEliminarDef.close());
+$('#btn-cancelar-eliminar-definitivo')?.addEventListener('click', () => modalEliminarDef.close());
+
+const openEliminarDefinitivoConfirm = (p) => {
+  eliminarDefId = p.id;
+  $('#eliminar-definitivo-copy').textContent = `¿Estás seguro de que querés eliminar definitivamente "${p.nombre}" (${p.variante || ''})? Esta acción no se puede deshacer y se borrará su imagen asociada.`;
+  modalEliminarDef.showModal();
+};
+
+$('#btn-confirmar-eliminar-definitivo')?.addEventListener('click', async () => {
+  const id = eliminarDefId;
+  if (!id) return;
+  try {
+    await api.eliminarDefinitivo(id);
+    showToast('Producto eliminado definitivamente');
+    modalEliminarDef.close();
+    eliminarDefId = null;
+    await loadPapelera();
     if (state.analisis) await loadAnalisis();
   } catch (err) {
     showToast(err.message, 'error');
@@ -1018,6 +1255,15 @@ const loadProductos = async () => {
 
     const hasAlerts = data.some(p => p.stock_actual <= p.stock_minimo);
     $('#header-alert-dot')?.classList.toggle('hidden', !hasAlerts);
+
+    // Actualizar badge del contador de papelera si se está en la vista de productos
+    const badge = $('#header-papelera-badge');
+    if (badge) {
+      // Se refresca al entrar a la vista de papelera; aquí solo se asegura que no quede desincronizado
+      const papeleraCount = state.papelera.length;
+      badge.textContent = String(papeleraCount);
+      badge.classList.toggle('hidden', papeleraCount === 0);
+    }
   } catch (err) {
     showToast(err.message, 'error');
   }

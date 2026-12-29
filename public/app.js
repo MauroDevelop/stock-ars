@@ -191,7 +191,6 @@ const switchView = (viewName) => {
   });
 
   if (viewName === 'ventas') {
-    renderVentaProductSelect();
     loadVentas();
   } else if (viewName === 'analisis') {
     loadAnalisis();
@@ -489,7 +488,7 @@ const renderGrid = () => {
     return `
       <article class="product-card" data-id="${p.id}">
         <div class="card-visual">
-          ${p.imagen_url ? `<img class="card-img" src="${p.imagen_url}" alt="${p.nombre}">` : `<span class="card-monogram">${monogram}</span>`}
+          ${p.imagen_url ? `<img class="card-img" src="${p.imagen_url}" alt="${p.nombre}" onerror="this.onerror=null; this.parentElement.insertAdjacentHTML('afterbegin', '<span class=\\'card-monogram\\'>${monogram}</span>'); this.remove();">` : `<span class="card-monogram">${monogram}</span>`}
           <span class="stock-pill ${stockClass}">${stockLabel}</span>
         </div>
         <div class="card-info">
@@ -504,115 +503,307 @@ const renderGrid = () => {
   $$('.product-card').forEach(card => {
     card.addEventListener('click', () => {
       const id = Number(card.dataset.id);
-      openDrawer(id);
+      openDetalleModal(id);
     });
   });
 };
 
-const closeDrawer = () => {
-  const drawer = $('#drawer-producto');
-  drawer.classList.remove('open');
-  drawer.setAttribute('aria-hidden', 'true');
+const modalDetalle = $('#modal-detalle-producto');
+let detalleProducto = null;
+
+// ==========================================
+// MODAL DETALLE / VENTA DE PRODUCTO (centrado)
+// ==========================================
+
+const closeDetalleModal = () => {
+  modalDetalle.close();
+  const infoView = $('#modal-detalle-view-info');
+  const ventaView = $('#form-venta-modal');
+  if (infoView) infoView.classList.remove('hidden');
+  if (ventaView) ventaView.classList.add('hidden');
 };
 
-$$('[data-close-drawer]').forEach(el => {
-  el.addEventListener('click', closeDrawer);
+modalDetalle?.addEventListener('click', (e) => {
+  if (e.target === modalDetalle) closeDetalleModal();
 });
 
-const openDrawer = (id) => {
+const openDetalleModal = (id) => {
   const p = state.productos.find(prod => prod.id === id);
   if (!p) return;
+  detalleProducto = p;
 
   const costoReal = Number(p.costo_compra) + Number(p.costo_extra);
   const pct = Number(p.porcentaje_recargo);
   const rawSug = costoReal * (1 + pct / 100);
   const precioFinal = applyRounding(rawSug);
   const gananciaNeta = precioFinal - costoReal;
+  const monogram = (p.nombre || 'P').charAt(0).toUpperCase();
 
-  const body = $('#drawer-body');
-  body.innerHTML = `
-    <div class="drawer-header-contenido">
-      ${p.imagen_url ? `<img class="drawer-imagen" src="${p.imagen_url}" alt="${p.nombre}">` : `<span class="card-monogram" style="font-size: 3rem;">${(p.nombre || 'P').charAt(0).toUpperCase()}</span>`}
-      <div>
-        <h2 class="drawer-title">${p.nombre}</h2>
-        <p class="drawer-subtitle">${p.variante || ''} ${p.categoria ? `· ${p.categoria}` : ''}</p>
-      </div>
-    </div>
+  const stockPillClass = p.stock_actual === 0 ? 'out' : p.stock_actual <= p.stock_minimo ? 'low' : 'in';
+  const stockPillText = p.stock_actual === 0 ? 'Sin stock' : p.stock_actual <= p.stock_minimo ? `Stock bajo: ${p.stock_actual} u` : `En stock: ${p.stock_actual} u`;
 
-    <div class="drawer-section-box">
-      <div class="drawer-row">
-        <span class="drawer-row-label">Stock actual</span>
-        <span class="drawer-row-value">${p.stock_actual} u (mín. ${p.stock_minimo} u)</span>
-      </div>
-      <div class="drawer-row">
-        <span class="drawer-row-label">Piezas por paquete</span>
-        <span class="drawer-row-value">${p.piezas_por_paquete} pz</span>
-      </div>
-    </div>
+  const imgHtml = p.imagen_url
+    ? `<img class="detalle-imagen" src="${p.imagen_url}" alt="${p.nombre}" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'detalle-monogram\\'>${monogram}</span>';">`
+    : `<span class="detalle-monogram">${monogram}</span>`;
 
-    <div class="drawer-section-box">
-      <div class="drawer-row">
-        <span class="drawer-row-label">Costo compra / u</span>
-        <span class="drawer-row-value">${formatARS(p.costo_compra)}</span>
+  $('#modal-detalle-body').innerHTML = `
+    <div class="modal-detalle-inner">
+      <div class="detalle-header-contenido">
+        <div class="detalle-titulo-col">
+          <div class="detalle-title-row">
+            <h2 class="detalle-titulo-h2">${p.nombre}</h2>
+            <span class="detalle-stock-pill ${stockPillClass}">${stockPillText}</span>
+          </div>
+          <div class="detalle-subtitle">${p.variante || ''} ${p.categoria ? `· ${p.categoria}` : ''}</div>
+        </div>
+        <button type="button" id="btn-cerrar-modal-detalle" class="detalle-close-btn" aria-label="Cerrar">×</button>
       </div>
-      <div class="drawer-row">
-        <span class="drawer-row-label">+ Costo extra / u</span>
-        <span class="drawer-row-value">${formatARS(p.costo_extra)}</span>
-      </div>
-      <div class="drawer-row" style="border-top: 1px solid rgba(56,102,65,0.12); padding-top: 8px;">
-        <span class="drawer-row-label">= Costo real / u</span>
-        <span class="drawer-row-value accent-text">${formatARS(costoReal)}</span>
-      </div>
-    </div>
 
-    <div class="drawer-section-box">
-      <div class="drawer-row">
-        <span class="drawer-row-label">% Recargo configurado</span>
-        <span class="drawer-row-value">${pct}%</span>
-      </div>
-      <div class="drawer-row">
-        <span class="drawer-row-label">Precio sugerido (redondeo ${state.roundingStep ? formatARS(state.roundingStep) : 'off'})</span>
-        <span class="drawer-row-value accent-text">${formatARS(precioFinal)}</span>
-      </div>
-      <div class="drawer-row">
-        <span class="drawer-row-label">Ganancia neta / u</span>
-        <span class="drawer-row-value profit-text">${formatARS(gananciaNeta)}</span>
-      </div>
-    </div>
+      <div class="detalle-body-grid">
+        <div class="detalle-imagen-wrap">
+          ${imgHtml}
+        </div>
+        <div class="detalle-info">
+          <!-- Tarjeta 1: Inventario y costos -->
+          <div class="detalle-card-soft">
+            <div class="detalle-row">
+              <span class="detalle-row-label">Stock actual</span>
+              <span class="detalle-row-value">${p.stock_actual} u <span class="detalle-row-subtext">(mín. ${p.stock_minimo} u)</span></span>
+            </div>
+            <div class="detalle-row">
+              <span class="detalle-row-label">Piezas por paquete</span>
+              <span class="detalle-row-value">${p.piezas_por_paquete} pz</span>
+            </div>
+            <div class="detalle-row">
+              <span class="detalle-row-label">Costo compra / u</span>
+              <span class="detalle-row-value">${formatARS(p.costo_compra)}</span>
+            </div>
+            <div class="detalle-row">
+              <span class="detalle-row-label">+ Costo extra / u</span>
+              <span class="detalle-row-value">${formatARS(p.costo_extra)}</span>
+            </div>
+            <div class="detalle-row detalle-row-highlight">
+              <span class="detalle-row-label">Costo real / u</span>
+              <span class="detalle-row-value value-accent">${formatARS(costoReal)}</span>
+            </div>
+          </div>
 
-    <div class="drawer-actions">
-      <button class="btn-secondary" id="btn-drawer-editar">Editar producto</button>
-      <button class="btn-papelera" id="btn-drawer-papelera">🗑️ Enviar a papelera</button>
-      <button class="btn-primary" id="btn-drawer-vender">Vender</button>
+          <!-- Tarjeta 2: Precio y ganancia -->
+          <div class="detalle-card-soft detalle-card-precio">
+            <div class="detalle-precio-hero">
+              <div class="detalle-precio-hero-label">Precio sugerido de venta</div>
+              <div class="detalle-precio-hero-value">${formatARS(precioFinal)}</div>
+            </div>
+            <div class="detalle-precio-meta">
+              <div class="detalle-row">
+                <span class="detalle-row-label">% Recargo configurado</span>
+                <span class="detalle-row-value">${pct}%</span>
+              </div>
+              <div class="detalle-row">
+                <span class="detalle-row-label">Ganancia neta / u</span>
+                <span class="detalle-row-value value-profit">${formatARS(gananciaNeta)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detalle-actions">
+        <div class="detalle-actions-left">
+          <button type="button" class="btn-ghost-danger" id="btn-detalle-papelera">
+            🗑️ Enviar a papelera
+          </button>
+        </div>
+        <div class="detalle-actions-right">
+          <button type="button" class="btn-secondary" id="btn-detalle-editar">Editar producto</button>
+          <button type="button" class="btn-primary" id="btn-detalle-vender">Vender</button>
+        </div>
+      </div>
     </div>
   `;
 
-  $('#btn-drawer-editar').addEventListener('click', () => {
-    closeDrawer();
+  $('#btn-detalle-editar').addEventListener('click', () => {
+    closeDetalleModal();
     openProductoModal(p);
   });
 
-  $('#btn-drawer-papelera').addEventListener('click', () => {
-    closeDrawer();
+  $('#btn-detalle-papelera').addEventListener('click', () => {
+    closeDetalleModal();
     openPapeleraConfirm(p);
   });
 
-  $('#btn-drawer-vender').addEventListener('click', () => {
-    closeDrawer();
-    switchView('ventas');
-    setTimeout(() => {
-      const sel = $('#venta-producto');
-      if (sel) {
-        sel.value = String(p.id);
-        sel.dispatchEvent(new Event('change'));
-      }
-    }, 60);
+  $('#btn-detalle-vender').addEventListener('click', () => {
+    const infoView = $('#modal-detalle-view-info');
+    const ventaView = $('#form-venta-modal');
+    if (infoView) infoView.classList.add('hidden');
+    if (ventaView) ventaView.classList.remove('hidden');
+    renderVentaModalForm(p);
   });
 
-  const drawer = $('#drawer-producto');
-  drawer.classList.add('open');
-  drawer.setAttribute('aria-hidden', 'false');
+  // Cierre del modal de detalle (botón inyectado en el header)
+  $('#btn-cerrar-modal-detalle')?.addEventListener('click', closeDetalleModal);
+
+  if (modalDetalle.open) {
+    try { modalDetalle.close(); } catch (e) {}
+  }
+  modalDetalle.showModal();
 };
+
+// Render formulario de venta dentro del modal de detalle
+let ventaModalProducto = null; // producto actualmente en la venta del modal
+let ventaModalMetodo = 'Efectivo'; // método de pago seleccionado en el modal
+
+const renderVentaModalForm = (p) => {
+  ventaModalProducto = p;
+  const hoy = new Date().toISOString().split('T')[0];
+  const costoReal = Number(p.costo_compra) + Number(p.costo_extra);
+  const pct = Number(p.porcentaje_recargo);
+  const rawSug = costoReal * (1 + pct / 100);
+  const precioSugerido = applyRounding(rawSug);
+  const monogram = (p.nombre || 'P').charAt(0).toUpperCase();
+
+  ventaModalMetodo = 'Efectivo';
+
+  const thumbHtml = p.imagen_url
+    ? `<img src="${p.imagen_url}" alt="${p.nombre}" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'venta-modal-monogram\\'>${monogram}</span>';">`
+    : `<span class="venta-modal-monogram">${monogram}</span>`;
+
+  $('#modal-venta-body').innerHTML = `
+    <div class="modal-detalle-inner">
+      <div class="detalle-header-contenido">
+        <div class="detalle-titulo-col">
+          <div class="detalle-title-row">
+            <h2 class="detalle-titulo-h2">Registrar venta</h2>
+          </div>
+          <div class="detalle-subtitle">${p.nombre} ${p.variante ? `· ${p.variante}` : ''}</div>
+        </div>
+        <button type="button" class="detalle-close-btn" onclick="closeDetalleModal()" aria-label="Cerrar">×</button>
+      </div>
+
+      <div class="venta-modal-body">
+        <div class="venta-modal-left">
+          <div class="venta-modal-producto-card">
+            <div class="venta-modal-thumb-wrap">
+              ${thumbHtml}
+            </div>
+            <div class="venta-modal-producto-info">
+              <div class="venta-modal-producto-nombre" title="${p.nombre}">${p.nombre}</div>
+              <div class="venta-modal-producto-variante">${p.variante || ''}</div>
+              <div class="venta-modal-stock-badge ${p.stock_actual <= p.stock_minimo ? 'low' : ''}">
+                Stock disponible: ${p.stock_actual} u
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="venta-modal-form">
+          <div class="detalle-card-soft">
+            <div class="form-group">
+              <label for="venta-modal-cantidad">Cantidad a vender *</label>
+              <input type="number" id="venta-modal-cantidad" min="1" max="${p.stock_actual}" value="1">
+              <span class="form-hint">Máximo disponible: ${p.stock_actual} u</span>
+            </div>
+            <div class="form-group">
+              <label for="venta-modal-fecha">Fecha de operación *</label>
+              <input type="date" id="venta-modal-fecha" value="${hoy}">
+            </div>
+            <div class="form-group">
+              <label for="venta-modal-precio">Precio unitario ($ ARS) *</label>
+              <input type="number" id="venta-modal-precio" min="0" step="any" value="${precioSugerido}">
+            </div>
+            <div class="form-group">
+              <label>Método de pago *</label>
+              <div class="payment-pills">
+                <button type="button" class="pill-btn active" data-method="Efectivo">Efectivo</button>
+                <button type="button" class="pill-btn" data-method="Transferencia">Transferencia</button>
+                <button type="button" class="pill-btn" data-method="Tarjeta">Tarjeta</button>
+              </div>
+            </div>
+            <div class="venta-modal-total-hero">
+              <span class="venta-modal-total-label">Total a cobrar</span>
+              <span id="venta-modal-total" class="venta-modal-total-value">${formatARS(precioSugerido)}</span>
+            </div>
+          </div>
+
+          <div class="detalle-actions">
+            <div class="detalle-actions-left">
+              <button type="button" class="btn-secondary" id="btn-volver-detalle">← Volver al detalle</button>
+            </div>
+            <div class="detalle-actions-right">
+              <button type="submit" class="btn-primary" id="btn-confirmar-venta-modal">Confirmar venta</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const pagoBtns = $('#modal-venta-body').querySelectorAll('.payment-pills .pill-btn');
+  pagoBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      pagoBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ventaModalMetodo = btn.dataset.method;
+      actualizarTotalVentaModal();
+    });
+  });
+
+  const actualizarTotalVentaModal = () => {
+    const cantidad = Number($('#venta-modal-cantidad').value) || 0;
+    const precio = Number($('#venta-modal-precio').value) || 0;
+    $('#venta-modal-total').textContent = formatARS(cantidad * precio);
+  };
+
+  $('#venta-modal-cantidad')?.addEventListener('input', actualizarTotalVentaModal);
+  $('#venta-modal-precio')?.addEventListener('input', actualizarTotalVentaModal);
+
+  $('#btn-volver-detalle')?.addEventListener('click', () => {
+    const infoView = $('#modal-detalle-view-info');
+    const ventaView = $('#form-venta-modal');
+    if (infoView) infoView.classList.remove('hidden');
+    if (ventaView) ventaView.classList.add('hidden');
+  });
+};
+
+$('#form-venta-modal')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const p = ventaModalProducto;
+  if (!p) return;
+
+  const cantidad = Number($('#venta-modal-cantidad').value);
+  const precio = Number($('#venta-modal-precio').value);
+  const fecha = $('#venta-modal-fecha').value;
+
+  if (!cantidad || cantidad <= 0) {
+    showToast('Ingresá una cantidad válida', 'error');
+    return;
+  }
+  if (cantidad > p.stock_actual) {
+    showToast('Stock insuficiente para la venta', 'error');
+    return;
+  }
+  if (!precio || precio <= 0) {
+    showToast('Ingresá un precio válido', 'error');
+    return;
+  }
+
+  try {
+    await api.createVenta({
+      producto_id: p.id,
+      cantidad,
+      precio_unitario: precio,
+      metodo_pago: ventaModalMetodo,
+      fecha
+    });
+    showToast('Venta registrada con éxito');
+    closeDetalleModal();
+    ventaModalProducto = null;
+    await loadProductos();
+    await loadVentas();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
 
 // ==========================================
 // MODAL CREAR / EDITAR PRODUCTO (<dialog>)
@@ -997,98 +1188,60 @@ $('#btn-confirmar-eliminar-definitivo')?.addEventListener('click', async () => {
 // VISTA 2: VENTAS
 // ==========================================
 
-const todayISO = () => new Date().toISOString().split('T')[0];
-
-const renderVentaProductSelect = () => {
-  const sel = $('#venta-producto');
-  if (!sel) return;
-  const prev = sel.value;
-  sel.innerHTML = `<option value="">Seleccioná un producto...</option>` +
-    state.productos.map(p =>
-      `<option value="${p.id}" ${p.stock_actual <= 0 ? 'disabled' : ''}>
-        ${p.nombre} (${p.variante || ''}) — Stock: ${p.stock_actual} u
-      </option>`
-    ).join('');
-  if (prev) sel.value = prev;
+const formatFechaLegible = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  if (isNaN(d.getTime())) {
+    const d2 = new Date(iso);
+    if (isNaN(d2.getTime())) return iso;
+    return d2.toLocaleDateString('es-AR');
+  }
+  return d.toLocaleDateString('es-AR');
 };
 
-$('#venta-producto')?.addEventListener('change', (e) => {
-  const id = Number(e.target.value);
-  const p = state.productos.find(prod => prod.id === id);
-  if (p) {
-    const costoReal = Number(p.costo_compra) + Number(p.costo_extra);
-    const rawSug = costoReal * (1 + Number(p.porcentaje_recargo) / 100);
-    const precioFinal = applyRounding(rawSug);
-    $('#venta-precio').value = precioFinal;
-  }
-});
-
-$$('#venta-pagos .pill-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    $$('#venta-pagos .pill-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.selectedMetodoPago = btn.dataset.method;
-  });
-});
-
-$('#form-venta')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const payload = {
-    producto_id: Number($('#venta-producto').value),
-    cantidad: Number($('#venta-cantidad').value),
-    precio_unitario: Number($('#venta-precio').value),
-    metodo_pago: state.selectedMetodoPago,
-    fecha: $('#venta-fecha').value
-  };
-
-  if (!payload.producto_id || payload.cantidad <= 0 || !payload.precio_unitario) {
-    showToast('Completá todos los campos obligatorios', 'error');
-    return;
-  }
-
-  try {
-    await api.createVenta(payload);
-    showToast('Venta registrada con éxito');
-    $('#venta-cantidad').value = '1';
-    await loadProductos();
-    await loadVentas();
-    renderVentaProductSelect();
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-});
-
 const renderVentasList = () => {
-  const container = $('#ventas-list');
-  if (!container) return;
+  const tbody = $('#ventas-table-body');
+  const empty = $('#ventas-vacia');
+  if (!tbody) return;
 
   if (state.ventas.length === 0) {
-    container.innerHTML = `<div style="text-align: center; padding: 32px; color: var(--text-muted);">Aún no hay ventas registradas.</div>`;
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
     return;
   }
 
-  container.innerHTML = state.ventas.map(v => {
+  empty.style.display = 'none';
+
+  tbody.innerHTML = state.ventas.map(v => {
     const isAnulada = v.estado === 'anulada';
+    const thumb = v.producto_imagen_url
+      ? `<img class="table-product-thumb" src="${v.producto_imagen_url}" alt="${v.producto_nombre}">`
+      : `<span class="table-product-monogram">${(v.producto_nombre || 'P').charAt(0).toUpperCase()}</span>`;
+
     return `
-      <div class="venta-item ${isAnulada ? 'anulada' : ''}" data-id="${v.id}">
-        <div class="venta-main-info">
-          <span class="venta-producto-nombre">${v.producto_nombre}</span>
-          <span class="venta-meta-row">
-            <span>${v.producto_variante || ''}</span>
-            <span>· ${v.fecha}</span>
-            <span>· ${v.metodo_pago}</span>
-            ${isAnulada ? '<span class="stock-pill out" style="position:static; display:inline-block;">ANULADA</span>' : ''}
-          </span>
-          <div class="venta-numbers">
-            <span>${v.cantidad} u × ${formatARS(v.precio_unitario)}</span>
-            <strong>Total: ${formatARS(v.total_venta)}</strong>
+      <tr class="${isAnulada ? 'anulada-row' : ''}" data-id="${v.id}">
+        <td>${formatFechaLegible(v.fecha)}</td>
+        <td>
+          <div class="table-product-cell">
+            ${thumb}
+            <div class="table-product-info">
+              <div class="table-product-name" title="${v.producto_nombre}">${v.producto_nombre}</div>
+              <div class="table-product-variant">${v.producto_variante || ''}</div>
+            </div>
           </div>
-        </div>
-        <div class="venta-actions">
-          <button class="btn-secondary btn-mini" data-action="editar-venta" data-id="${v.id}" ${isAnulada ? 'disabled' : ''}>Editar</button>
-          <button class="btn-secondary btn-mini" data-action="anular-venta" data-id="${v.id}" ${isAnulada ? 'disabled' : ''}>Anular</button>
-        </div>
-      </div>
+        </td>
+        <td><span class="mono-number">${v.cantidad} u</span></td>
+        <td><span class="mono-number">${formatARS(v.precio_unitario)}</span></td>
+        <td><strong class="mono-number">${formatARS(v.total_venta)}</strong></td>
+        <td><span class="mono-number">${v.metodo_pago}</span></td>
+        <td><span class="status-badge ${isAnulada ? 'anulada' : 'activa'}">${isAnulada ? 'ANULADA' : 'Activa'}</span></td>
+        <td>
+          <div class="actions-cell">
+            <button class="btn-secondary btn-mini" data-action="editar-venta" data-id="${v.id}" ${isAnulada ? 'disabled' : ''}>Editar</button>
+            <button class="btn-secondary btn-mini" data-action="anular-venta" data-id="${v.id}" ${isAnulada ? 'disabled' : ''}>Anular</button>
+          </div>
+        </td>
+      </tr>
     `;
   }).join('');
 
@@ -1251,7 +1404,6 @@ const loadProductos = async () => {
     state.productos = data;
     updateCategoryOptions();
     renderGrid();
-    renderVentaProductSelect();
 
     const hasAlerts = data.some(p => p.stock_actual <= p.stock_minimo);
     $('#header-alert-dot')?.classList.toggle('hidden', !hasAlerts);
@@ -1291,7 +1443,5 @@ const loadAnalisis = async () => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  const fechaInput = $('#venta-fecha');
-  if (fechaInput) fechaInput.value = todayISO();
   loadProductos();
 });

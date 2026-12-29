@@ -353,6 +353,7 @@ app.get('/api/ventas', async (req, res) => {
         v.producto_id,
         p.nombre AS producto_nombre,
         p.variante AS producto_variante,
+        p.imagen_url AS producto_imagen_url,
         v.cantidad,
         v.precio_unitario,
         v.costo_unitario_momento,
